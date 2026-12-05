@@ -180,10 +180,30 @@ function baseUrlFor(provider, cfg) {
   );
 }
 
+/// True when `err` is a user/timeout abort (DOMException or fetch abort).
+export function isAbortError(err) {
+  if (!err) return false;
+  if (err.name === "AbortError") return true;
+  return /abort(ed)?/i.test(String(err.message || err));
+}
+
+/// Wire an optional external AbortSignal into `controller` (timeout still applies).
+function linkAbortSignal(controller, signal) {
+  if (!signal) return () => {};
+  if (signal.aborted) {
+    controller.abort();
+    return () => {};
+  }
+  const onAbort = () => controller.abort();
+  signal.addEventListener("abort", onAbort, { once: true });
+  return () => signal.removeEventListener("abort", onAbort);
+}
+
 /// Sends a chat completion to the configured provider and returns plain text.
 ///
 /// `messages` is a list of `{ role: "system"|"user"|"assistant", content }`.
-export async function chat(settings, messages, out = null) {
+/// Optional `signal` cancels the in-flight request (e.g. panel Stop).
+export async function chat(settings, messages, out = null, signal = null) {
   const provider = settings.provider;
   const info = PROVIDERS[provider];
   if (!info) {
@@ -195,6 +215,7 @@ export async function chat(settings, messages, out = null) {
   const model = cfg.model || info.defaultModel;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
+  const unlink = linkAbortSignal(controller, signal);
   try {
     switch (provider) {
       case "gemini":
@@ -292,6 +313,7 @@ export async function chat(settings, messages, out = null) {
     }
   } finally {
     clearTimeout(timer);
+    unlink();
   }
 }
 
@@ -934,18 +956,41 @@ async function streamGemini(apiKey, model, messages, signal, onToken) {
 /// `out.reasoning` (model thinking, never streamed as content),
 /// `out.usage` (`{ prompt, completion, total }` when the server reports it),
 /// `out.fallbackToReasoning` (true when the reply IS reasoning because
-/// content was empty).
-export async function chatStream(settings, messages, onToken, out = null) {
+/// content was empty),
+/// `out.aborted` (true when the optional `signal` cancelled the stream).
+///
+/// Optional `signal` lets the caller stop generation (panel Stop). On user
+/// abort, any tokens already received are returned instead of throwing.
+export async function chatStream(
+  settings,
+  messages,
+  onToken,
+  out = null,
+  signal = null,
+) {
   const provider = settings.provider;
   const cfg = settings[provider] || {};
   const model = cfg.model || PROVIDERS[provider]?.defaultModel;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
+  const unlink = linkAbortSignal(controller, signal);
   let full = "";
   const streamOut = { reasoning: "", usage: null };
   const emit = (chunk) => {
     full += chunk;
     onToken(chunk);
+  };
+  const mergeStreamOut = () => {
+    const reasoning = streamOut.reasoning.trim();
+    if (!out) return reasoning;
+    if (reasoning) out.reasoning = (out.reasoning || "") + reasoning;
+    if (streamOut.usage) {
+      out.usage = out.usage || { prompt: 0, completion: 0, total: 0 };
+      out.usage.prompt += streamOut.usage.prompt || 0;
+      out.usage.completion += streamOut.usage.completion || 0;
+      out.usage.total += streamOut.usage.total || 0;
+    }
+    return reasoning;
   };
   // Reasoning-only replies (Kilo free-tier routing etc.) accumulate on
   // streamOut; used as a last-resort answer instead of silence.
@@ -1041,19 +1086,10 @@ export async function chatStream(settings, messages, onToken, out = null) {
         break;
       default:
         // Non-streaming providers fill streamOut; merged into `out` below.
-        full = await chat(settings, messages, streamOut);
+        full = await chat(settings, messages, streamOut, signal);
         if (full) onToken(full);
     }
-    const reasoning = streamOut.reasoning.trim();
-    if (out) {
-      if (reasoning) out.reasoning = (out.reasoning || "") + reasoning;
-      if (streamOut.usage) {
-        out.usage = out.usage || { prompt: 0, completion: 0, total: 0 };
-        out.usage.prompt += streamOut.usage.prompt || 0;
-        out.usage.completion += streamOut.usage.completion || 0;
-        out.usage.total += streamOut.usage.total || 0;
-      }
-    }
+    const reasoning = mergeStreamOut();
     if (!full && reasoning) {
       // Reasoning-only reply (Kilo free-tier routing etc.): the model sent
       // thinking with an empty content field. Surface it instead of silence.
@@ -1064,7 +1100,8 @@ export async function chatStream(settings, messages, onToken, out = null) {
       if (out) out.fallbackToReasoning = true;
       onToken(full);
     }
-    if (!full) {
+    // Skip non-stream fallback when the caller stopped generation.
+    if (!full && !signal?.aborted) {
       // Streaming servers that ignore stream:true yield zero SSE tokens
       // (plain JSON 200 or empty body). Fall back to a single-shot request
       // so Agent mode still gets a usable `raw` instead of "" -> parse error.
@@ -1072,7 +1109,7 @@ export async function chatStream(settings, messages, onToken, out = null) {
         `[involvex] chatStream got 0 tokens for ${provider}, retrying non-stream chat()`,
       );
       const retryOut = {};
-      full = await chat(settings, messages, retryOut);
+      full = await chat(settings, messages, retryOut, signal);
       if (retryOut.reasoning && out) {
         out.reasoning = (out.reasoning || "") + retryOut.reasoning;
         if (!full && retryOut.fallbackToReasoning)
@@ -1086,8 +1123,18 @@ export async function chatStream(settings, messages, onToken, out = null) {
       }
       if (full) onToken(full);
     }
+    if (signal?.aborted && out) out.aborted = true;
     return full.trim();
+  } catch (e) {
+    // User Stop: keep whatever streamed so far (empty is fine — panel handles it).
+    if (signal?.aborted) {
+      mergeStreamOut();
+      if (out) out.aborted = true;
+      return full.trim();
+    }
+    throw e;
   } finally {
     clearTimeout(timer);
+    unlink();
   }
 }

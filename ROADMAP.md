@@ -15,7 +15,7 @@ Prioritization rules (all planned work must fit these):
 5. Defer multi-user infra and plugin marketplaces
 
 ```
-v0.10.0 (today) → Later
+v0.11.0 (today) → Later
 ```
 
 ---
@@ -79,6 +79,16 @@ v0.10.0 (today) → Later
   /extract /agent /ask` with composer autocomplete; exact-match only,
   passthrough fallback, `/help` costs no tokens
 
+### v0.11.0
+
+- Stop generation (#39) — Ask-mode Stop aborts `chat`/`chatStream`; keeps
+  partial reply
+- Copy-code on fenced blocks (#40) — per-`<pre>` Copy in the panel
+- Token/cost meter + reasoning display (#41) — already shipping; documented
+  here so Later does not re-plan it
+- Summarize / ELI5 / Translate templates (#46) — covered by slash commands
+  (#54); no separate chip set
+
 **Note:** Prompt library values already ride along in the full settings Gist
 backup when `includePrompts` is enabled. Without the flag, prompts are omitted
 from the Gist and local chips are kept on restore.
@@ -139,9 +149,13 @@ Do not schedule into near releases unless a concrete need appears.
 | Message pinning / bookmarks | Shipped (📌/★ + localStorage); folders/tags (#49) tracked separately |
 | Voice input/output | Platform permission + Android variability |
 | Multi-language UI (i18n) | Large string surface; prefer response-language setting (#43) first if needed |
-| Image attachment (#47) | Reuse vision path; Ask-only V1; strip dataURLs before session save (M, 4–6d) |
-| PDF summarization (#48) | New `src/pdf.js` regex extractor, no pdf.js dep; reuse RAG + 12k cap (M, 4–7d) |
+| Image attachment (#47) | ✅ Shipped in v0.9.0 |
+| PDF summarization (#48) | ✅ Shipped in v0.9.0 |
 | Agent recipes subset (#51) | ✅ Shipped — 3 starter `🤖` chips via `AGENT_RECIPES`; custom recipes later |
+| Stop generation (#39) | ✅ Shipped in v0.11.0 |
+| Copy-code (#40) | ✅ Shipped in v0.11.0 |
+| Token/cost meter (#41) | ✅ Already shipping (session usage meter + reasoning) |
+| Summarize/ELI5/Translate templates (#46) | ✅ Covered by slash commands (#54) |
 
 ### Integrations / infra
 
@@ -168,4 +182,4 @@ Do not schedule into near releases unless a concrete need appears.
 
 ---
 
-*Last prioritized: September 2026 (v0.10.0 cut with #54; remaining #39–#46 + #49/#50/#52/#53 stay in Later).*
+*Last prioritized: December 2026 (v0.11.0 cut with #39/#40 + #41/#46 sync; remaining #42–#45 + #49/#50/#52/#53 stay in Later).*

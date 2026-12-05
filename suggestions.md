@@ -143,18 +143,19 @@ Effort: `S` = 1–2 days, `M` = 3–7 days, `L` = 2+ weeks. Numbers are sequenti
 
 Numbers #39–#54 are sequential and stable. Status `🆕 proposed → Later` means
 candidate for `ROADMAP.md Later` — not scheduled until capacity appears.
-#47 / #48 / #51 shipped in v0.9.0.
+#47 / #48 / #51 shipped in v0.9.0. #39 / #40 shipped in v0.11.0;
+#41 already shipping (meter + reasoning); #46 covered by slash commands (#54).
 
 | # | Feature | Status | Effort | Notes |
 | --- | --- | --- | --- | --- |
-| 39 | Stop generation button | 🆕 proposed → Later | S | AbortController for Ask streaming; panel Stop/Cancel affordance |
-| 40 | Copy-code button on code blocks | 🆕 proposed → Later | S | Pure panel.js/CSS; per `<pre><code>` copy affordance |
-| 41 | Token estimate + cost meter in panel | 🆕 proposed → Later | S | Reuses usage meter + `getModelPricing`; high trust value |
+| 39 | Stop generation button | ✅ done | S | Shipped in v0.11.0: Ask Stop aborts chat/chatStream; keeps partial reply |
+| 40 | Copy-code button on code blocks | ✅ done | S | Shipped in v0.11.0: per-`<pre>` Copy in panel markdown |
+| 41 | Token estimate + cost meter in panel | ✅ done | S | Already shipping (`usageMeter` + `getModelPricing` + reasoning block) |
 | 42 | In-conversation search (scoped Ctrl+F) | 🆕 proposed → Later | S | History search is global; this is in-chat filtering |
 | 43 | Response language selector | 🆕 proposed → Later | S | Cheaper than full i18n; precedes parked #9 |
 | 44 | Retry failed request with backoff | 🆕 proposed → Later | S | Small wrapper in providers.js for flaky gateways |
 | 45 | Provider health / Load-models error hint | 🆕 proposed → Later | S | Reduce empty-model-list confusion; Ollama CORS hint (`OLLAMA_ORIGINS`) |
-| 46 | Summarize / ELI5 / Translate templates | 🆕 proposed → Later | S | Reuses prompt library; no new infra |
+| 46 | Summarize / ELI5 / Translate templates | ✅ done | S | Covered by slash commands (#54); no separate chip set |
 | 47 | Image / file attachment to prompt | ✅ done | M | Shipped in v0.9.0: shared 📎 button, 5MB/1280px/JPEG-0.72, Ask-only V1, dataURLs stripped before save |
 | 48 | PDF / long-doc summarization flow | ✅ done | M | Shipped in v0.9.0: `src/pdf.js` vanilla extractor (≤10MB), RAG path reuse, honest scanned/encrypted fallback |
 | 49 | Chat folders / tags + bulk delete | 🆕 proposed → Later | M | 50-chat cap exists; organization does not |
@@ -168,7 +169,7 @@ candidate for `ROADMAP.md Later` — not scheduled until capacity appears.
 
 ## Original priority matrix (HISTORICAL)
 
-Kept for context; **current schedule is ROADMAP v0.10.0 → Later**.
+Kept for context; **current schedule is ROADMAP v0.11.0 → Later**.
 Do not schedule from this section — see “New candidates” above and ROADMAP Later.
 
 ### Quick wins (were 1–2 days each)
@@ -199,19 +200,20 @@ Do not schedule from this section — see “New candidates” above and ROADMAP
 
 ### Quick wins (Sept 2026 — from #39–#46)
 
-1. #39 Stop generation → Later (S)
-2. #40 Copy-code button → Later (S)
-3. #41 Token/cost meter → Later (S)
+1. #39 Stop generation → ✅ v0.11.0
+2. #40 Copy-code button → ✅ v0.11.0
+3. #41 Token/cost meter → ✅ already shipping
 4. #43 Response language selector → Later (S)
 5. #45 Provider health + Ollama CORS hint → Later (S)
 
 ### High-prio next (Sept 2026 — schedule when capacity allows)
 
-1. #47 Image attachment → Later (M)
-2. #48 PDF summarization → Later (M)
+1. #47 Image attachment → ✅ v0.9.0
+2. #48 PDF summarization → ✅ v0.9.0
 3. #50 Model params UI → Later (M)
 4. #51 Agent recipes subset → ✅ done (3 built-ins)
+5. #46 Summarize/ELI5/Translate templates → ✅ covered by #54
 
 ---
 
-*Archive last updated: September 2026. Active planning stays in ROADMAP.md.*
+*Archive last updated: December 2026. Active planning stays in ROADMAP.md.*

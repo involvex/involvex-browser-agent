@@ -46,6 +46,11 @@ desktop Chrome/Edge without rebuilding the browser.
 - **Custom system prompts**: edit Ask and Agent base instructions in Settings.
 - **Prompt library Gist sync**: optional include on backup (like chat history).
 - **Vision polish**: screenshots crop toward main content and compress before send.
+- **Stop generation**: Ask mode replaces Send with Stop while a reply streams;
+  aborts the request and keeps any partial text.
+- **Copy code**: fenced code blocks in replies get a one-tap Copy button.
+- **Slash commands**: type `/` for `/help`, `/new`, `/export`, `/summarize`,
+  `/eli5`, `/translate`, `/extract`, `/agent`, `/ask`.
 
 ## Install (developer load)
 
@@ -69,7 +74,7 @@ pwsh scripts/adb-update.ps1 -ClearCache   # force-stop + clear cache, then open 
 ```
 
 On the device the script opens `chrome://extensions/?id=…`. **Tap Reload**
-(Chromium Android cannot click that button for you), confirm version **0.10.0**,
+(Chromium Android cannot click that button for you), confirm version **0.11.0**,
 then close and reopen the AI panel tab.
 
 Browser package defaults to auto-detect (`io.github.jqssun.helium` or

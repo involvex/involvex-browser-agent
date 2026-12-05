@@ -624,10 +624,12 @@ body {
 }
 
 .msg pre {
+  position: relative;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px;
+  padding-top: 32px;
   overflow-x: auto;
 }
 
@@ -641,6 +643,27 @@ body {
 .msg pre code {
   padding: 0;
   border: none;
+  background: transparent;
+}
+
+.copy-code-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.copy-code-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
 }
 
 .msg a {
@@ -696,6 +719,22 @@ body {
 .send:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.stop {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  width: 44px;
+  font-size: 14px;
+  cursor: pointer;
+  flex: none;
+}
+
+.stop:hover {
+  border-color: var(--danger, #e05);
+  color: var(--danger, #e05);
 }
 
 .attach-preview {

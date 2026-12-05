@@ -3,6 +3,18 @@
 All notable changes to the extension. Versions follow the `manifest.json`
 `version` field.
 
+## 0.11.0
+
+- **Stop generation (#39)** — Ask mode shows a Stop control while a reply is
+  in flight; aborts the stream/`chat` request and keeps any partial text as
+  the assistant message. Agent Pause/Cancel is unchanged.
+- **Copy-code on fenced blocks (#40)** — each rendered `<pre><code>` block
+  gets a Copy button (toast if clipboard is unavailable).
+- **Backlog sync** — token/cost meter + reasoning display (#41) were already
+  shipping; Summarize / ELI5 / Translate templates (#46) are covered by slash
+  commands (#54). Marked done in ROADMAP / suggestions so they are not
+  re-planned.
+
 ## 0.10.0
 
 - **Slash commands (#54)** — type `/` in the composer for `/help`, `/new`,

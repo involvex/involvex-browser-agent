@@ -8,7 +8,7 @@ This file contains instructions for AI agents working on the Involvex AI Agent p
 
 **Involvex AI Agent** is a Chrome extension (Manifest V3) that provides an on-tap AI assistant. It reads and acts on the current web page, supports multiple AI providers, and includes a private backup system via GitHub Gists.
 
-**Current version:** 0.10.0
+**Current version:** 0.11.0
 
 ### Key Features
 
@@ -20,6 +20,8 @@ This file contains instructions for AI agents working on the Involvex AI Agent p
 - **Backup & Sync** — private GitHub Gist for bookmarks, settings, and extension list
 - **Chat history** — local persistence with search, reopen, and delete (50-chat cap)
 - **Prompt library** — editable quick-prompt chips with JSON export/import
+- **Stop generation** — Ask-mode Stop aborts in-flight replies (keeps partial text)
+- **Copy-code** — one-tap Copy on fenced code blocks in the panel
 
 ---
 
@@ -209,7 +211,7 @@ When adding or modifying a provider:
 
 - Version is defined in `manifest.json` (`version` field).
 - `CHANGELOG.md` documents all notable changes per version.
-- `ROADMAP.md` is the backlog source of truth (Done · v0.7 · v0.8 · Later).
+- `ROADMAP.md` is the backlog source of truth (Done · v0.11 · Later).
   `suggestions.md` is an archived idea list with status tags.
 - Package scripts read the version from `manifest.json` automatically.
 

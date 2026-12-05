@@ -5,6 +5,7 @@ import {
   chatStream,
   supportsStreaming,
   getModelPricing,
+  isAbortError,
 } from "./providers.js";
 import {
   saveSession,
@@ -27,6 +28,7 @@ const emptyEl = document.getElementById("empty");
 const inputEl = document.getElementById("input");
 const formEl = document.getElementById("composer");
 const sendBtn = document.getElementById("send");
+const stopBtn = document.getElementById("stop");
 const agentToggle = document.getElementById("agentToggle");
 const settingsBtn = document.getElementById("settingsBtn");
 const exportBtn = document.getElementById("exportBtn");
@@ -120,6 +122,8 @@ let sessionCreatedAt = null;
 let toastTimer = null;
 let activeAgentPort = null;
 let agentPaused = false;
+/// AbortController for in-flight Ask chat/chatStream (#39 Stop).
+let askAbortController = null;
 let pendingConfirmId = null;
 let agentPolicyNote = "";
 let agentCanContinue = false;
@@ -247,7 +251,7 @@ function renderMarkdown(src) {
     if (idx % 2 === 1) {
       const nl = block.indexOf("\n");
       const code = nl >= 0 ? block.slice(nl + 1) : block;
-      html += `<pre><code>${escapeHtml(code)}</code></pre>`;
+      html += `<pre><button type="button" class="copy-code-btn" title="Copy code">Copy</button><code>${escapeHtml(code)}</code></pre>`;
       return;
     }
     let t = escapeHtml(block);
@@ -406,12 +410,49 @@ function renderMessageWithRegenerate(role, text, kind) {
   el.className = `msg ${kind || role}`;
   if (role === "assistant" && kind !== "step" && kind !== "error") {
     el.innerHTML = renderMarkdown(text);
+    attachCopyCodeButtons(el);
   } else {
     el.textContent = text;
   }
   attachRegenerate(el);
   attachPinButton(el);
   return el;
+}
+
+/// Wire Copy buttons on fenced code blocks (#40). Safe if clipboard is blocked.
+function attachCopyCodeButtons(root) {
+  if (!root) return;
+  root.querySelectorAll("pre").forEach((pre) => {
+    let btn = pre.querySelector(".copy-code-btn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "copy-code-btn";
+      btn.title = "Copy code";
+      btn.textContent = "Copy";
+      pre.insertBefore(btn, pre.firstChild);
+    }
+    if (btn.dataset.wired) return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const codeEl = pre.querySelector("code");
+      const text = codeEl ? codeEl.textContent : pre.textContent;
+      try {
+        if (!navigator.clipboard?.writeText) {
+          throw new Error("clipboard unavailable");
+        }
+        await navigator.clipboard.writeText(text || "");
+        btn.textContent = "Copied";
+        setTimeout(() => {
+          btn.textContent = "Copy";
+        }, 1500);
+      } catch (_) {
+        showToast("Could not copy to clipboard");
+      }
+    });
+  });
 }
 
 function attachPinButton(msgEl) {
@@ -499,15 +540,24 @@ function clearStatus() {
   }
 }
 
-function setBusy(v) {
+/// `opts.mode`: `"ask"` shows Stop in place of Send; Agent keeps its bar Cancel.
+function setBusy(v, opts = {}) {
   busy = v;
-  sendBtn.disabled = v;
   inputEl.disabled = v;
+  const askBusy = v && opts.mode === "ask";
+  if (stopBtn) stopBtn.hidden = !askBusy;
+  if (sendBtn) {
+    sendBtn.hidden = askBusy;
+    sendBtn.disabled = v;
+  }
   if (!v) {
     hideAgentBar();
     hideConfirm();
     activeAgentPort = null;
     agentPaused = false;
+    askAbortController = null;
+    if (stopBtn) stopBtn.hidden = true;
+    if (sendBtn) sendBtn.hidden = false;
   }
 }
 
@@ -553,6 +603,7 @@ function finishAssistant(text, raw, reasoning) {
   if (streamEl) {
     streamEl.classList.remove("streaming");
     streamEl.innerHTML = renderMarkdown(text);
+    attachCopyCodeButtons(streamEl);
     el = streamEl;
     streamEl = null;
     streamText = "";
@@ -686,6 +737,8 @@ async function sendAsk(text) {
     pendingAttachment?.kind === "pdf"
       ? { text: pendingAttachment.text, title: pendingAttachment.name }
       : null;
+  askAbortController = new AbortController();
+  const signal = askAbortController.signal;
   try {
     setStatus("Loading page context…");
     // Check cache first — if we have recent page text for this tab, use it
@@ -706,6 +759,7 @@ async function sendAsk(text) {
       docText: attachedDoc?.text || null,
       docTitle: attachedDoc?.title || null,
     });
+    if (signal.aborted) return;
     if (!prep?.ok) {
       const errText = prep?.error || "Could not prepare request";
       logError("ask/prepare", errText);
@@ -755,12 +809,22 @@ async function sendAsk(text) {
           }
         },
         meta,
+        signal,
       );
     } else {
-      answer = await chat(s, prep.messages, meta);
+      answer = await chat(s, prep.messages, meta, signal);
     }
     await trackUsage(s, meta.usage);
-    if (!answer || !answer.trim()) {
+    if (meta.aborted || signal.aborted) {
+      // Keep partial reply; drop the bubble if nothing arrived.
+      if (answer && answer.trim()) {
+        finishAssistant(answer, answer, meta.reasoning);
+      } else if (streamEl) {
+        streamEl.remove();
+        streamEl = null;
+        streamText = "";
+      }
+    } else if (!answer || !answer.trim()) {
       // Never swallow silence: empty 200s (e.g. reasoning-only gateway
       // replies) become a visible error + log entry instead of an empty bubble.
       const msg = `Empty reply from ${s.provider}/${s[s.provider]?.model || "default"}. The model may need a different model id (try a non-reasoning model), or check Settings → Error log.`;
@@ -779,9 +843,29 @@ async function sendAsk(text) {
     }
   } catch (e) {
     clearStatus();
-    const errText = String((e && e.message) || e);
-    logError("ask", errText);
-    addMessage("assistant", `Error: ${errText}`, "error");
+    const partial = (streamText || "").trim();
+    if (signal.aborted) {
+      // User Stop: keep partial reply; drop empty streaming bubble.
+      if (partial) {
+        finishAssistant(partial, partial);
+      } else if (streamEl) {
+        streamEl.remove();
+        streamEl = null;
+        streamText = "";
+      }
+    } else if (isAbortError(e) && partial) {
+      // Timeout mid-stream with tokens already shown — keep them.
+      finishAssistant(partial, partial);
+    } else {
+      const errText = String((e && e.message) || e);
+      logError("ask", errText);
+      if (streamEl) {
+        streamEl.remove();
+        streamEl = null;
+        streamText = "";
+      }
+      addMessage("assistant", `Error: ${errText}`, "error");
+    }
   } finally {
     // Cache page text from response for future asks on this tab.
     // Skipped when a PDF was attached: prep.pageText is the document text,
@@ -815,7 +899,7 @@ function send(text, opts = {}) {
     persistSession();
   }
   clearRegenerateButtons();
-  setBusy(true);
+  setBusy(true, { mode });
   setStatus("Connecting…");
   streamEl = null;
   streamText = "";
@@ -1492,6 +1576,13 @@ agentCancelBtn?.addEventListener("click", () => {
   showAgentBar("Cancelling…");
   agentCanContinue = false;
   agentContinueStateKey = null;
+});
+
+stopBtn?.addEventListener("click", (e) => {
+  e.preventDefault();
+  if (!askAbortController || askAbortController.signal.aborted) return;
+  askAbortController.abort();
+  setStatus("Stopped");
 });
 
 confirmOk?.addEventListener("click", () => replyConfirm(true));
