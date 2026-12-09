@@ -3,6 +3,22 @@
 All notable changes to the extension. Versions follow the `manifest.json`
 `version` field.
 
+## 0.12.0
+
+- **In-conversation search (#42)** — `Ctrl`/`Cmd`+`F` opens a find bar that
+  filters the open thread (currently loaded messages only). Prev/Next and
+  Enter/Shift+Enter cycle hits; Escape closes. History search is unchanged.
+- **Response language (#43)** — Settings → Appearance → Response language
+  adds an Ask-mode system-prompt suffix (`Respond in …`). Auto keeps prior
+  behavior. Agent tool JSON is not rewritten.
+- **Retry with backoff (#44)** — `chat()` retries transport failures (network /
+  429 / 5xx) up to 3 times with exponential backoff. Auth and 4xx stay
+  fail-fast. `chatStream` falls back to `chat()` on retryable errors before
+  any tokens arrive.
+- **Provider health / Load-models hints (#45)** — Load models surfaces
+  actionable copy for Ollama CORS (`OLLAMA_ORIGINS=*`), empty lists, network,
+  and auth failures instead of a raw exception string.
+
 ## 0.11.0
 
 - **Stop generation (#39)** — Ask mode shows a Stop control while a reply is

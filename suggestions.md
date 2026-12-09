@@ -145,16 +145,17 @@ Numbers #39–#54 are sequential and stable. Status `🆕 proposed → Later` me
 candidate for `ROADMAP.md Later` — not scheduled until capacity appears.
 #47 / #48 / #51 shipped in v0.9.0. #39 / #40 shipped in v0.11.0;
 #41 already shipping (meter + reasoning); #46 covered by slash commands (#54).
+#42–#45 shipped in v0.12.0.
 
 | # | Feature | Status | Effort | Notes |
 | --- | --- | --- | --- | --- |
 | 39 | Stop generation button | ✅ done | S | Shipped in v0.11.0: Ask Stop aborts chat/chatStream; keeps partial reply |
 | 40 | Copy-code button on code blocks | ✅ done | S | Shipped in v0.11.0: per-`<pre>` Copy in panel markdown |
 | 41 | Token estimate + cost meter in panel | ✅ done | S | Already shipping (`usageMeter` + `getModelPricing` + reasoning block) |
-| 42 | In-conversation search (scoped Ctrl+F) | 🆕 proposed → Later | S | History search is global; this is in-chat filtering |
-| 43 | Response language selector | 🆕 proposed → Later | S | Cheaper than full i18n; precedes parked #9 |
-| 44 | Retry failed request with backoff | 🆕 proposed → Later | S | Small wrapper in providers.js for flaky gateways |
-| 45 | Provider health / Load-models error hint | 🆕 proposed → Later | S | Reduce empty-model-list confusion; Ollama CORS hint (`OLLAMA_ORIGINS`) |
+| 42 | In-conversation search (scoped Ctrl+F) | ✅ done | S | Shipped in v0.12.0: find bar filters open thread; history search unchanged |
+| 43 | Response language selector | ✅ done | S | Shipped in v0.12.0: Settings → Appearance; Ask prompt suffix only |
+| 44 | Retry failed request with backoff | ✅ done | S | Shipped in v0.12.0: withBackoff on chat(); stream→chat on transport flake |
+| 45 | Provider health / Load-models error hint | ✅ done | S | Shipped in v0.12.0: Ollama CORS / empty-list / auth / network hints |
 | 46 | Summarize / ELI5 / Translate templates | ✅ done | S | Covered by slash commands (#54); no separate chip set |
 | 47 | Image / file attachment to prompt | ✅ done | M | Shipped in v0.9.0: shared 📎 button, 5MB/1280px/JPEG-0.72, Ask-only V1, dataURLs stripped before save |
 | 48 | PDF / long-doc summarization flow | ✅ done | M | Shipped in v0.9.0: `src/pdf.js` vanilla extractor (≤10MB), RAG path reuse, honest scanned/encrypted fallback |
@@ -169,7 +170,7 @@ candidate for `ROADMAP.md Later` — not scheduled until capacity appears.
 
 ## Original priority matrix (HISTORICAL)
 
-Kept for context; **current schedule is ROADMAP v0.11.0 → Later**.
+Kept for context; **current schedule is ROADMAP v0.12.0 → Later**.
 Do not schedule from this section — see “New candidates” above and ROADMAP Later.
 
 ### Quick wins (were 1–2 days each)
@@ -203,8 +204,10 @@ Do not schedule from this section — see “New candidates” above and ROADMAP
 1. #39 Stop generation → ✅ v0.11.0
 2. #40 Copy-code button → ✅ v0.11.0
 3. #41 Token/cost meter → ✅ already shipping
-4. #43 Response language selector → Later (S)
-5. #45 Provider health + Ollama CORS hint → Later (S)
+4. #42 In-conversation search → ✅ v0.12.0
+5. #43 Response language selector → ✅ v0.12.0
+6. #44 Retry with backoff → ✅ v0.12.0
+7. #45 Provider health + Ollama CORS hint → ✅ v0.12.0
 
 ### High-prio next (Sept 2026 — schedule when capacity allows)
 

@@ -15,7 +15,7 @@ Prioritization rules (all planned work must fit these):
 5. Defer multi-user infra and plugin marketplaces
 
 ```
-v0.11.0 (today) → Later
+v0.12.0 (today) → Later
 ```
 
 ---
@@ -89,6 +89,13 @@ v0.11.0 (today) → Later
 - Summarize / ELI5 / Translate templates (#46) — covered by slash commands
   (#54); no separate chip set
 
+### v0.12.0
+
+- In-conversation search (#42) — `Ctrl`/`Cmd`+`F` find bar on the open thread
+- Response language (#43) — Settings selector; Ask system-prompt suffix only
+- Retry with backoff (#44) — transport-only retries in `chat()` / stream fallback
+- Provider health / Load-models hints (#45) — Ollama CORS + empty-list copy
+
 **Note:** Prompt library values already ride along in the full settings Gist
 backup when `includePrompts` is enabled. Without the flag, prompts are omitted
 from the Gist and local chips are kept on restore.
@@ -148,7 +155,11 @@ Do not schedule into near releases unless a concrete need appears.
 | Context window management UI | Shipped (section picker + char estimates); token meter (#41) tracked separately |
 | Message pinning / bookmarks | Shipped (📌/★ + localStorage); folders/tags (#49) tracked separately |
 | Voice input/output | Platform permission + Android variability |
-| Multi-language UI (i18n) | Large string surface; prefer response-language setting (#43) first if needed |
+| Multi-language UI (i18n) | Large string surface; response-language (#43) shipped in v0.12.0 |
+| In-conversation search (#42) | ✅ Shipped in v0.12.0 |
+| Response language (#43) | ✅ Shipped in v0.12.0 |
+| Retry with backoff (#44) | ✅ Shipped in v0.12.0 |
+| Provider health / Load-models hint (#45) | ✅ Shipped in v0.12.0 |
 | Image attachment (#47) | ✅ Shipped in v0.9.0 |
 | PDF summarization (#48) | ✅ Shipped in v0.9.0 |
 | Agent recipes subset (#51) | ✅ Shipped — 3 starter `🤖` chips via `AGENT_RECIPES`; custom recipes later |
@@ -182,4 +193,4 @@ Do not schedule into near releases unless a concrete need appears.
 
 ---
 
-*Last prioritized: December 2026 (v0.11.0 cut with #39/#40 + #41/#46 sync; remaining #42–#45 + #49/#50/#52/#53 stay in Later).*
+*Last prioritized: December 2026 (v0.12.0 cut with #42–#45; remaining #49/#50/#52/#53 stay in Later).*
