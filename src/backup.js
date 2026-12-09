@@ -188,6 +188,15 @@ export async function restoreBackup(backup) {
     ) {
       merged.theme = current.theme;
     }
+    if (
+      !Object.prototype.hasOwnProperty.call(
+        backup.settings,
+        "responseLanguage",
+      ) &&
+      current?.responseLanguage
+    ) {
+      merged.responseLanguage = current.responseLanguage;
+    }
     await chrome.storage.local.set({ settings: merged });
   }
   if (backup.sessions && backup.sessions.length) {

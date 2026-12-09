@@ -101,12 +101,56 @@ function selectedModel(provider) {
   return sel.value;
 }
 
+/// Actionable Load-models errors (#45): Ollama CORS, empty lists, network.
+function modelListHint(provider, err, models) {
+  if (Array.isArray(models) && models.length === 0) {
+    if (provider === "ollama") {
+      return "No models found. Pull one (`ollama pull qwen2.5:3b`) and retry.";
+    }
+    if (provider === "fastvlm") {
+      return "No models from the FastVLM bridge. Is scripts/fastvlm-bridge.py running?";
+    }
+    return "Model list was empty. Check the base URL and API key, then retry.";
+  }
+  const raw = String((err && err.message) || err || "");
+  const lower = raw.toLowerCase();
+  if (
+    provider === "ollama" &&
+    (/failed to fetch|networkerror|cors|blocked by cors|load failed|access-control/i.test(
+      lower,
+    ) ||
+      /abort(ed)?/i.test(lower))
+  ) {
+    return (
+      "Cannot reach Ollama (often CORS). Start with " +
+      "`OLLAMA_ORIGINS=* ollama serve`, then retry Load models."
+    );
+  }
+  if (provider === "fastvlm" && /failed to fetch|networkerror|load failed/i.test(lower)) {
+    return (
+      "Cannot reach the FastVLM bridge. Run scripts/fastvlm-bridge.py " +
+      "and confirm the Bridge URL."
+    );
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(lower)) {
+    return `Model list failed (network): ${raw || "unreachable host"}. Check base URL / connectivity.`;
+  }
+  if (/401|403|unauthorized|invalid.*key|api.?key/i.test(lower)) {
+    return `Model list failed (auth): ${raw}. Check the API key.`;
+  }
+  return `Model list failed: ${raw || "unknown error"}`;
+}
+
 async function loadModels(provider) {
   setStatus(`Loading ${PROVIDERS[provider].label} models…`, "");
   try {
     const settings = collectSettings();
     settings.provider = provider;
     const models = await listModels(settings);
+    if (!models.length) {
+      setStatus(modelListHint(provider, null, models), "err");
+      return;
+    }
     const store = await chrome.storage.local.get("settings");
     const s = store.settings || {};
     s[provider] = { ...(s[provider] || {}), models };
@@ -114,7 +158,7 @@ async function loadModels(provider) {
     populateModelSelect(provider, models, selectedModel(provider));
     setStatus(`Loaded ${models.length} models.`, "ok");
   } catch (e) {
-    setStatus(`Model list failed: ${String((e && e.message) || e)}`, "err");
+    setStatus(modelListHint(provider, e), "err");
   }
 }
 
@@ -297,6 +341,7 @@ async function load() {
   }
 
   el("theme").value = s.theme || "system";
+  el("responseLanguage").value = s.responseLanguage || "auto";
   const sp = s.systemPrompts || {};
   el("system-ask").value = sp.ask || DEFAULT_ASK_SYSTEM;
   el("system-agent").value = sp.agent || DEFAULT_AGENT_SYSTEM;
@@ -312,7 +357,23 @@ async function load() {
 async function save() {
   const settings = collectSettings();
   const { settings: prev } = await chrome.storage.local.get("settings");
-  if (prev && prev.backup) settings.backup = prev.backup;
+  // collectSettings() only gathers provider cards — keep the rest of the blob.
+  if (prev) {
+    for (const key of [
+      "backup",
+      "theme",
+      "responseLanguage",
+      "systemPrompts",
+      "prompts",
+      "rag",
+      "agentSites",
+      "vision",
+    ]) {
+      if (prev[key] !== undefined && settings[key] === undefined) {
+        settings[key] = prev[key];
+      }
+    }
+  }
   await chrome.storage.local.set({ settings });
   setStatus("Saved.", "ok");
 }
@@ -558,13 +619,15 @@ el("ragSave").addEventListener("click", saveRagSettings);
 
 async function saveTheme() {
   const theme = el("theme").value || "system";
+  const responseLanguage = el("responseLanguage").value || "auto";
   const { settings } = await chrome.storage.local.get("settings");
   const s = settings || { provider: "gemini" };
   s.theme = theme;
+  s.responseLanguage = responseLanguage;
   await chrome.storage.local.set({ settings: s });
   applyTheme(theme);
   const node = el("themeStatus");
-  node.textContent = "Theme saved.";
+  node.textContent = "Appearance saved.";
   node.className = "status ok";
 }
 

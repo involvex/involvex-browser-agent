@@ -187,6 +187,64 @@ export function isAbortError(err) {
   return /abort(ed)?/i.test(String(err.message || err));
 }
 
+/// Transport-only failures worth a short backoff (#44). Never retries auth,
+/// bad requests, or parse errors.
+export function isRetryableError(err) {
+  if (!err || isAbortError(err)) return false;
+  const msg = String(err.message || err);
+  if (/^401\b|^403\b|unauthorized|invalid.*api.?key|api.?key.*(missing|invalid)/i.test(msg)) {
+    return false;
+  }
+  if (/^400\b|^404\b|^422\b/i.test(msg)) return false;
+  if (/^429\b|^502\b|^503\b|^504\b/i.test(msg)) return true;
+  if (/failed to fetch|networkerror|load failed|econnreset|etimedout|socket/i.test(msg)) {
+    return true;
+  }
+  return false;
+}
+
+const RETRY_MAX_ATTEMPTS = 3;
+const RETRY_BASE_MS = 400;
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason || new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const t = setTimeout(resolve, ms);
+    if (!signal) return;
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(signal.reason || new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/// Runs `fn` up to `RETRY_MAX_ATTEMPTS` times with exponential backoff on
+/// retryable transport errors. Aborts immediately when `signal` is aborted.
+export async function withBackoff(fn, { signal = null, label = "request" } = {}) {
+  let lastErr;
+  for (let attempt = 1; attempt <= RETRY_MAX_ATTEMPTS; attempt++) {
+    if (signal?.aborted) throw signal.reason || new DOMException("Aborted", "AbortError");
+    try {
+      return await fn(attempt);
+    } catch (e) {
+      lastErr = e;
+      if (isAbortError(e) || !isRetryableError(e) || attempt >= RETRY_MAX_ATTEMPTS) {
+        throw e;
+      }
+      const wait = RETRY_BASE_MS * Math.pow(2, attempt - 1);
+      console.warn(
+        `[involvex] ${label} failed (attempt ${attempt}/${RETRY_MAX_ATTEMPTS}): ${String(e.message || e)}; retrying in ${wait}ms`,
+      );
+      await sleep(wait, signal);
+    }
+  }
+  throw lastErr;
+}
+
 /// Wire an optional external AbortSignal into `controller` (timeout still applies).
 function linkAbortSignal(controller, signal) {
   if (!signal) return () => {};
@@ -217,100 +275,105 @@ export async function chat(settings, messages, out = null, signal = null) {
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
   const unlink = linkAbortSignal(controller, signal);
   try {
-    switch (provider) {
-      case "gemini":
-        return await chatGemini(
-          cfg.apiKey,
-          model,
-          messages,
-          controller.signal,
-          out,
-        );
-      case "openai":
-        return await chatOpenAiCompatible(
-          "https://api.openai.com/v1/chat/completions",
-          cfg.apiKey,
-          model,
-          messages,
-          controller.signal,
-          {},
-          out,
-        );
-      case "openrouter":
-        return await chatOpenAiCompatible(
-          `${baseUrlFor("openrouter", cfg)}/chat/completions`,
-          cfg.apiKey,
-          model,
-          messages,
-          controller.signal,
-          {
-            "HTTP-Referer": "https://involvex.browser",
-            "X-Title": "Involvex AI",
-          },
-          out,
-        );
-      case "opencode":
-        return await chatOpenAiCompatible(
-          `${baseUrlFor("opencode", cfg)}/chat/completions`,
-          cfg.apiKey,
-          model,
-          messages,
-          controller.signal,
-          {},
-          out,
-        );
-      case "custom":
-        return await chatOpenAiCompatible(
-          `${baseUrlFor("custom", cfg)}/chat/completions`,
-          cfg.apiKey,
-          model,
-          messages,
-          controller.signal,
-          {},
-          out,
-        );
-      case "anthropic":
-        return await chatAnthropic(
-          cfg.apiKey,
-          model,
-          messages,
-          controller.signal,
-          out,
-        );
-      case "ollama":
-        return await chatOllama(
-          baseUrlFor("ollama", cfg),
-          model,
-          messages,
-          controller.signal,
-          out,
-        );
-      case "fastvlm":
-        return await chatOpenAiCompatible(
-          `${baseUrlFor("fastvlm", cfg)}/chat/completions`,
-          cfg.apiKey,
-          model,
-          messages,
-          controller.signal,
-          {},
-          out,
-        );
-      default:
-        if (info.defaultBaseUrl && provider !== "ollama") {
-          return await chatOpenAiCompatible(
-            `${baseUrlFor(provider, cfg)}/chat/completions`,
-            cfg.apiKey,
-            model,
-            messages,
-            controller.signal,
-            {},
-            out,
-          );
+    return await withBackoff(
+      async () => {
+        switch (provider) {
+          case "gemini":
+            return await chatGemini(
+              cfg.apiKey,
+              model,
+              messages,
+              controller.signal,
+              out,
+            );
+          case "openai":
+            return await chatOpenAiCompatible(
+              "https://api.openai.com/v1/chat/completions",
+              cfg.apiKey,
+              model,
+              messages,
+              controller.signal,
+              {},
+              out,
+            );
+          case "openrouter":
+            return await chatOpenAiCompatible(
+              `${baseUrlFor("openrouter", cfg)}/chat/completions`,
+              cfg.apiKey,
+              model,
+              messages,
+              controller.signal,
+              {
+                "HTTP-Referer": "https://involvex.browser",
+                "X-Title": "Involvex AI",
+              },
+              out,
+            );
+          case "opencode":
+            return await chatOpenAiCompatible(
+              `${baseUrlFor("opencode", cfg)}/chat/completions`,
+              cfg.apiKey,
+              model,
+              messages,
+              controller.signal,
+              {},
+              out,
+            );
+          case "custom":
+            return await chatOpenAiCompatible(
+              `${baseUrlFor("custom", cfg)}/chat/completions`,
+              cfg.apiKey,
+              model,
+              messages,
+              controller.signal,
+              {},
+              out,
+            );
+          case "anthropic":
+            return await chatAnthropic(
+              cfg.apiKey,
+              model,
+              messages,
+              controller.signal,
+              out,
+            );
+          case "ollama":
+            return await chatOllama(
+              baseUrlFor("ollama", cfg),
+              model,
+              messages,
+              controller.signal,
+              out,
+            );
+          case "fastvlm":
+            return await chatOpenAiCompatible(
+              `${baseUrlFor("fastvlm", cfg)}/chat/completions`,
+              cfg.apiKey,
+              model,
+              messages,
+              controller.signal,
+              {},
+              out,
+            );
+          default:
+            if (info.defaultBaseUrl && provider !== "ollama") {
+              return await chatOpenAiCompatible(
+                `${baseUrlFor(provider, cfg)}/chat/completions`,
+                cfg.apiKey,
+                model,
+                messages,
+                controller.signal,
+                {},
+                out,
+              );
+            }
+            throw new Error(
+              `Unknown provider: ${provider}. Reload the Involvex AI extension (v0.6.1+) on the phone.`,
+            );
         }
-        throw new Error(
-          `Unknown provider: ${provider}. Reload the Involvex AI extension (v0.6.1+) on the phone.`,
-        );
-    }
+      },
+      { signal: controller.signal, label: `chat/${provider}` },
+    );
   } finally {
     clearTimeout(timer);
     unlink();
@@ -1130,6 +1193,27 @@ export async function chatStream(
     if (signal?.aborted) {
       mergeStreamOut();
       if (out) out.aborted = true;
+      return full.trim();
+    }
+    // Transport flake before any tokens: fall back to non-stream chat with backoff (#44).
+    if (!full && isRetryableError(e)) {
+      console.warn(
+        `[involvex] chatStream transport error for ${provider}; falling back to chat() with backoff: ${String(e.message || e)}`,
+      );
+      const retryOut = {};
+      full = await chat(settings, messages, retryOut, signal);
+      if (retryOut.reasoning && out) {
+        out.reasoning = (out.reasoning || "") + retryOut.reasoning;
+        if (!full && retryOut.fallbackToReasoning)
+          out.fallbackToReasoning = true;
+      }
+      if (retryOut.usage && out) {
+        out.usage = out.usage || { prompt: 0, completion: 0, total: 0 };
+        out.usage.prompt += retryOut.usage.prompt || 0;
+        out.usage.completion += retryOut.usage.completion || 0;
+        out.usage.total += retryOut.usage.total || 0;
+      }
+      if (full) onToken(full);
       return full.trim();
     }
     throw e;

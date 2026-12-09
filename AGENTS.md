@@ -8,7 +8,7 @@ This file contains instructions for AI agents working on the Involvex AI Agent p
 
 **Involvex AI Agent** is a Chrome extension (Manifest V3) that provides an on-tap AI assistant. It reads and acts on the current web page, supports multiple AI providers, and includes a private backup system via GitHub Gists.
 
-**Current version:** 0.11.0
+**Current version:** 0.12.0
 
 ### Key Features
 
@@ -22,6 +22,9 @@ This file contains instructions for AI agents working on the Involvex AI Agent p
 - **Prompt library** — editable quick-prompt chips with JSON export/import
 - **Stop generation** — Ask-mode Stop aborts in-flight replies (keeps partial text)
 - **Copy-code** — one-tap Copy on fenced code blocks in the panel
+- **In-chat find** — `Ctrl`/`Cmd`+`F` filters the open conversation
+- **Response language** — Ask-mode language preference in Settings
+- **Retry backoff** — transport retries for flaky gateways; clearer Load-models errors
 
 ---
 
@@ -48,7 +51,7 @@ involvex-ai-agent/
 │   └── fastvlm-bridge.py   # FastVLM LiteRT bridge server
 ├── .env.example            # Template for local secrets (gitignored)
 ├── CHANGELOG.md            # Release notes
-├── ROADMAP.md              # Backlog source of truth (v0.7 / v0.8 / Later)
+├── ROADMAP.md              # Backlog source of truth (Done · v0.12 · Later)
 └── suggestions.md          # Archived ideas (status tags → ROADMAP)
 ```
 
@@ -211,7 +214,7 @@ When adding or modifying a provider:
 
 - Version is defined in `manifest.json` (`version` field).
 - `CHANGELOG.md` documents all notable changes per version.
-- `ROADMAP.md` is the backlog source of truth (Done · v0.11 · Later).
+- `ROADMAP.md` is the backlog source of truth (Done · v0.12 · Later).
   `suggestions.md` is an archived idea list with status tags.
 - Package scripts read the version from `manifest.json` automatically.
 

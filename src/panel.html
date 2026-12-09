@@ -100,6 +100,9 @@
       <span class="shortcut" title="Toggle RAG"
         ><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd></span
       >
+      <span class="shortcut" title="Find in conversation"
+        ><kbd>Ctrl</kbd><kbd>F</kbd></span
+      >
     </div>
 
     <div id="agentBar" class="agent-bar" hidden>
@@ -116,6 +119,26 @@
         <button id="confirmOk" class="primary-btn" type="button">Allow</button>
         <button id="confirmDeny" class="text-btn" type="button">Deny</button>
       </div>
+    </div>
+
+    <div id="findBar" class="find-bar" hidden>
+      <input
+        id="findInput"
+        type="search"
+        placeholder="Find in conversation…"
+        autocomplete="off"
+        enterkeyhint="search"
+      />
+      <span id="findCount" class="find-count">0 / 0</span>
+      <button id="findPrev" class="text-btn" type="button" title="Previous">
+        ↑
+      </button>
+      <button id="findNext" class="text-btn" type="button" title="Next">
+        ↓
+      </button>
+      <button id="findClose" class="text-btn" type="button" title="Close">
+        ✕
+      </button>
     </div>
 
     <div class="chat-area">

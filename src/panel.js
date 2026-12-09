@@ -41,6 +41,12 @@ const historyList = document.getElementById("historyList");
 const historySearch = document.getElementById("historySearch");
 const historyClose = document.getElementById("historyClose");
 const historyClear = document.getElementById("historyClear");
+const findBar = document.getElementById("findBar");
+const findInput = document.getElementById("findInput");
+const findCount = document.getElementById("findCount");
+const findPrev = document.getElementById("findPrev");
+const findNext = document.getElementById("findNext");
+const findClose = document.getElementById("findClose");
 const providerLine = document.getElementById("providerLine");
 const providerSelect = document.getElementById("providerSelect");
 const modelSelect = document.getElementById("modelSelect");
@@ -1251,6 +1257,128 @@ async function loadSession(id) {
   if (lastAssistantEl) attachRegenerate(lastAssistantEl);
   closeHistory();
 }
+
+/// In-conversation find (#42): filters currently loaded `.msg` nodes only.
+let findHits = [];
+let findIdx = -1;
+
+function findableMessages() {
+  return Array.from(
+    messagesEl.querySelectorAll(
+      ".msg.user, .msg.assistant, .msg.step, .msg.error",
+    ),
+  );
+}
+
+function clearFindHighlights() {
+  messagesEl.querySelectorAll(".msg.find-hit, .msg.find-miss, .msg.find-current")
+    .forEach((el) => {
+      el.classList.remove("find-hit", "find-miss", "find-current");
+    });
+  findHits = [];
+  findIdx = -1;
+  if (findCount) findCount.textContent = "0 / 0";
+}
+
+function applyFindQuery(raw) {
+  const q = String(raw || "").trim().toLowerCase();
+  clearFindHighlights();
+  const msgs = findableMessages();
+  if (!q) {
+    if (findCount) findCount.textContent = "0 / 0";
+    return;
+  }
+  for (const el of msgs) {
+    const text = (el.textContent || "").toLowerCase();
+    if (text.includes(q)) {
+      el.classList.add("find-hit");
+      findHits.push(el);
+    } else {
+      el.classList.add("find-miss");
+    }
+  }
+  if (findHits.length) {
+    findIdx = 0;
+    focusFindHit(0);
+  }
+  updateFindCount();
+}
+
+function updateFindCount() {
+  if (!findCount) return;
+  if (!findHits.length) {
+    findCount.textContent = "0 / 0";
+    return;
+  }
+  findCount.textContent = `${findIdx + 1} / ${findHits.length}`;
+}
+
+function focusFindHit(i) {
+  if (!findHits.length) return;
+  findIdx = ((i % findHits.length) + findHits.length) % findHits.length;
+  messagesEl
+    .querySelectorAll(".msg.find-current")
+    .forEach((el) => el.classList.remove("find-current"));
+  const el = findHits[findIdx];
+  el.classList.add("find-current");
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  updateFindCount();
+}
+
+function openFindBar() {
+  if (!findBar || !findInput) return;
+  findBar.hidden = false;
+  findInput.focus();
+  findInput.select();
+  applyFindQuery(findInput.value);
+}
+
+function closeFindBar() {
+  if (!findBar) return;
+  findBar.hidden = true;
+  clearFindHighlights();
+  // Return focus to composer without opening on every keystroke.
+  if (inputEl) inputEl.focus();
+}
+
+if (findInput) {
+  findInput.addEventListener("input", () => applyFindQuery(findInput.value));
+  findInput.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeFindBar();
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!findHits.length) return;
+      if (e.shiftKey) focusFindHit(findIdx - 1);
+      else focusFindHit(findIdx + 1);
+    }
+  });
+}
+if (findPrev) {
+  findPrev.addEventListener("click", () => focusFindHit(findIdx - 1));
+}
+if (findNext) {
+  findNext.addEventListener("click", () => focusFindHit(findIdx + 1));
+}
+if (findClose) {
+  findClose.addEventListener("click", () => closeFindBar());
+}
+
+document.addEventListener("keydown", (e) => {
+  const isFind = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f";
+  if (!isFind) return;
+  // History overlay owns its own search; do not steal Ctrl+F there.
+  if (historyPanel && !historyPanel.hidden) return;
+  e.preventDefault();
+  if (findBar && !findBar.hidden && document.activeElement === findInput) {
+    findInput.select();
+    return;
+  }
+  openFindBar();
+});
 
 historyBtn.addEventListener("click", (e) => {
   e.preventDefault();

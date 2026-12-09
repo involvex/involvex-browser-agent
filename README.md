@@ -51,6 +51,10 @@ desktop Chrome/Edge without rebuilding the browser.
 - **Copy code**: fenced code blocks in replies get a one-tap Copy button.
 - **Slash commands**: type `/` for `/help`, `/new`, `/export`, `/summarize`,
   `/eli5`, `/translate`, `/extract`, `/agent`, `/ask`.
+- **Find in conversation**: `Ctrl`/`Cmd`+`F` filters the open chat thread.
+- **Response language**: Settings → Appearance picks Ask-mode reply language.
+- **Retry + Load-models hints**: flaky gateways get short backoff; Ollama CORS
+  failures show `OLLAMA_ORIGINS=*` guidance.
 
 ## Install (developer load)
 
@@ -74,7 +78,7 @@ pwsh scripts/adb-update.ps1 -ClearCache   # force-stop + clear cache, then open 
 ```
 
 On the device the script opens `chrome://extensions/?id=…`. **Tap Reload**
-(Chromium Android cannot click that button for you), confirm version **0.11.0**,
+(Chromium Android cannot click that button for you), confirm version **0.12.0**,
 then close and reopen the AI panel tab.
 
 Browser package defaults to auto-detect (`io.github.jqssun.helium` or
@@ -183,7 +187,7 @@ pwsh scripts/package-extension.ps1
 ```
 
 See `CHANGELOG.md` for release notes and `ROADMAP.md` for what's next
-(backlog source of truth: Done · v0.7 · v0.8 · Later). Archived
+(backlog source of truth: Done · v0.12 · Later). Archived
 brainstorm items with status tags live in `suggestions.md`.
 
 The agent loop is provider-agnostic: the model requests one tool per turn as a

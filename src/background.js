@@ -681,7 +681,12 @@ async function buildAskMessages(userText, history, tabId, opts = {}) {
   const askBase =
     (settings.systemPrompts && settings.systemPrompts.ask) ||
     DEFAULT_ASK_SYSTEM;
-  const system = `${askBase}\n\n${ctx}`;
+  const lang = String(settings.responseLanguage || "auto").trim();
+  const langSuffix =
+    lang && lang.toLowerCase() !== "auto"
+      ? `\n\nRespond in ${lang}. Keep code, URLs, and proper nouns unchanged.`
+      : "";
+  const system = `${askBase}${langSuffix}\n\n${ctx}`;
   let userMsg = { role: "user", content: userText };
   const images = [];
   if (opts.userImage) images.push(opts.userImage);
