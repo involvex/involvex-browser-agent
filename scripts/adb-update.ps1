@@ -90,6 +90,7 @@ if (-not $Serial -and $devices.Count -gt 1) {
 }
 
 $candidatePackages = @(
+  "com.brave.browser_nightly",
   "io.github.jqssun.helium",
   "app.involvex.browser",
   "org.chromium.chrome"
